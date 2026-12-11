@@ -1,15 +1,24 @@
 import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
+import {hasLocale} from 'next-intl';
 import {getTranslations, setRequestLocale} from 'next-intl/server';
 import {Link} from '@/i18n/navigation';
 import {routing} from '@/i18n/routing';
-import {getAssociation, allAssociationIds} from '@/data/associations';
+import {getAssociation} from '@/lib/associations';
 import {monogram} from '@/lib/uzLatin';
 
-export function generateStaticParams() {
-  const ids = allAssociationIds();
-  return routing.locales.flatMap((locale) => ids.map((id) => ({locale, id})));
-}
+/**
+ * No `generateStaticParams`, as on `/yangiliklar/[slug]`: the set of
+ * associations lives in the database and the production image is built without
+ * a reachable API. Enumerating the bundled registry here instead — which this
+ * page used to do — bakes one page per bundled entry into the image, so an
+ * association an editor had renamed or unpublished kept its old page until the
+ * next refresh, and came back with every deploy.
+ *
+ * Stated outright rather than left to follow from the missing export, so the
+ * directory and the pages it links to are rendered the same way.
+ */
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
@@ -17,7 +26,8 @@ export async function generateMetadata({
   params: Promise<{locale: string; id: string}>;
 }): Promise<Metadata> {
   const {locale, id} = await params;
-  const assoc = getAssociation(id, locale);
+  if (!hasLocale(routing.locales, locale)) return {};
+  const assoc = await getAssociation(id, locale);
   if (!assoc) return {};
   return {title: assoc.name, description: assoc.activity};
 }
@@ -28,8 +38,13 @@ export default async function AssociationDetailPage({
   params: Promise<{locale: string; id: string}>;
 }) {
   const {locale, id} = await params;
+  // See the directory page: the layout's own guard does not run first.
+  if (!hasLocale(routing.locales, locale)) {
+    notFound();
+  }
+
   setRequestLocale(locale);
-  const assoc = getAssociation(id, locale);
+  const assoc = await getAssociation(id, locale);
   if (!assoc) notFound();
 
   const t = await getTranslations('associations');

@@ -54,15 +54,27 @@ export class ApiError extends Error {
 /**
  * GET a resource for one locale. Throws `ApiError` on any non-2xx response,
  * timeout, or network failure — callers decide whether to degrade or fail.
+ *
+ * `fresh` skips the Data Cache and asks Django on every call. It is for content
+ * edited in the Django admin, which — unlike the news panel, which calls
+ * `revalidatePublicPages` after a save — has no way to tell this app that
+ * something changed. Left to the five-minute cycle, an edit there does not show
+ * on the site for up to five minutes, and that has already been mistaken for a
+ * failed save once (see lib/revalidatePublic.ts). Use it for small responses on
+ * pages that are rendered per request anyway.
  */
-export async function apiGet<T>(path: string, locale: string): Promise<T> {
+export async function apiGet<T>(
+  path: string,
+  locale: string,
+  {fresh = false}: {fresh?: boolean} = {},
+): Promise<T> {
   assertConfigured();
   const url = `${API_URL}/api/v1/${path}?locale=${encodeURIComponent(locale)}`;
 
   let response: Response;
   try {
     response = await fetch(url, {
-      next: {revalidate: REVALIDATE_SECONDS},
+      ...(fresh ? {cache: 'no-store' as const} : {next: {revalidate: REVALIDATE_SECONDS}}),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (cause) {

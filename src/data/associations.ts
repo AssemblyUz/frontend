@@ -28,6 +28,12 @@ export function slugify(s: string): string {
 /**
  * Member associations of the Assembly platform, in registry order.
  *
+ * This is no longer what the site shows. The directory is read from the
+ * database (see lib/associations.ts) and edited in the control panel; the
+ * backend's migration `catalog 0003` loaded exactly this list into it. What
+ * remains here is the fallback served when the API cannot be read. Changing an
+ * entry below does not change the site — change it in the control panel.
+ *
  * Source: uyushmalar_tartib_raqam_bilan.docx — 50 associations, numbered. The
  * Uzbek names are taken verbatim from that document (okina normalised to a
  * straight quote and brand names to guillemets, matching the rest of the site);
@@ -100,14 +106,4 @@ export function getAssociations(locale: string): LocalizedAssociation[] {
     phone: a.phone,
     activity: a.activity ? a.activity[l] : undefined,
   }));
-}
-
-/** A single association resolved for a locale, or undefined if the id is unknown. */
-export function getAssociation(id: string, locale: string): LocalizedAssociation | undefined {
-  return getAssociations(locale).find((a) => a.id === id);
-}
-
-/** All association slugs — for generateStaticParams. */
-export function allAssociationIds(): string[] {
-  return associations.map((a) => slugify(a.name.en));
 }
